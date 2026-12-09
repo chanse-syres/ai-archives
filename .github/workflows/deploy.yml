@@ -4,32 +4,36 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    env:
-      SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-      HOST: ${{ secrets.SERVER_HOST }}
-      USER: ${{ secrets.SERVER_USER }}
-
     steps:
-      - uses: actions/checkout@v3
-
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Build
         run: |
           npm ci
           npm run build
-
-      - name: Sync build to EC2
+      - name: Check deployment configuration
+        id: destination
+        env:
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
-          echo "$SSH_KEY" > deploy_key
-          chmod 600 deploy_key
-          rsync -avz --delete \
-            --exclude 'node_modules' --exclude '.git' --exclude '.env' \
-            -e "ssh -i deploy_key -o StrictHostKeyChecking=no" \
-            . $USER@$HOST:~/app
-
-      - name: Restart AI Archives service
-        run: |
-          ssh -i deploy_key -o StrictHostKeyChecking=no $USER@$HOST \
-            "sudo systemctl restart aiarchives"
+          if [[ -n "$SSH_KNOWN_HOSTS" ]]; then
+            echo 'configured=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'configured=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::Deployment skipped. Configure the verified SSH host key to enable releases.'
+          fi
+      - name: Deploy to EC2
+        if: steps.destination.outputs.configured == 'true'
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+        run: bash .github/scripts/deploy.sh
