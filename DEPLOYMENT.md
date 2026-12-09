@@ -11,7 +11,7 @@ Completing the scraping
 
 ## Deployment prerequisites
 
-Set the GitHub Actions secrets `SSH_PRIVATE_KEY`, `SERVER_HOST`, `SERVER_USER`, and `SSH_KNOWN_HOSTS`. The last value is an OpenSSH known_hosts entry for the exact server name in `SERVER_HOST`. Verify its public host key through the EC2 console or another trusted channel before saving it. Deployments stop when the pin is missing or mismatched.
+Set the GitHub Actions secrets `SSH_PRIVATE_KEY`, `SERVER_HOST`, `SERVER_USER`, and `SSH_KNOWN_HOSTS`. The last value is an OpenSSH known_hosts entry for the exact server name in `SERVER_HOST`. Verify its public host key through the EC2 console or another trusted channel before saving it. With no pin configured, the workflow runs the build and skips deployment with a warning. A mismatched pin stops the release.
 
 Before the first deployment with this workflow, rotate the deployment key, revoke the previous public key on the server, and check the deployment directory and backups for an earlier `deploy_key` file. Coordinate removal on the server with the administrator. The workflow stops if that path still exists.
 

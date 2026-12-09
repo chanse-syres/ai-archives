@@ -18,7 +18,19 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Check deployment configuration
+        id: destination
+        env:
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          if [[ -n "$SSH_KNOWN_HOSTS" ]]; then
+            echo 'configured=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'configured=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::Deployment skipped. Configure the verified SSH host key to enable releases.'
+          fi
       - name: Deploy to EC2
+        if: steps.destination.outputs.configured == 'true'
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
