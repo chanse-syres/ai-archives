@@ -1,3 +1,4 @@
+import { readArchiveForm } from '@/lib/archive-form';
 import { NextRequest, NextResponse } from 'next/server';
 import { parseHtmlToConversation } from '@/lib/parsers';
 import { dbClient } from '@/lib/db/client';
@@ -64,10 +65,14 @@ export async function OPTIONS() {
  */
 export async function POST(req: NextRequest) {
   try {
-    // Initialize services on first request
-    await ensureInitialized();
-
-    const formData = await req.formData();
+    const upload = await readArchiveForm(req);
+    if (!upload.ok) {
+      return NextResponse.json({ error: upload.error }, {
+        status: upload.status,
+        headers: { 'Access-Control-Allow-Origin': ALLOWED_ORIGIN },
+      });
+    }
+    const formData = upload.form;
     const file = formData.get('htmlDoc');
     const model = formData.get('model')?.toString() ?? 'ChatGPT';
 
@@ -75,6 +80,8 @@ export async function POST(req: NextRequest) {
     if (!(file instanceof Blob)) {
       return NextResponse.json({ error: '`htmlDoc` must be a file field' }, { status: 400 });
     }
+
+    await ensureInitialized();
 
     // Parse the conversation from HTML
     const html = await file.text();
